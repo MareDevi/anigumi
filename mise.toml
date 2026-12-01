@@ -1,0 +1,27 @@
+[tools]
+node = "24"
+pnpm = "10"
+hk = "2.11.1"
+
+[env]
+_.path = ["node_modules/.bin"]
+
+[tasks.install]
+description = "Install project dependencies"
+run = "pnpm install"
+
+[tasks.check]
+description = "Format check, lint, typecheck and test"
+run = "hk check --all --slow"
+
+[tasks.fix]
+description = "Apply formatter and linter fixes"
+run = "hk fix"
+
+[tasks.sync]
+description = "Run one synchronization pass"
+run = "tsx src/cli.ts"
+
+[tasks.test]
+description = "Run unit tests"
+run = "vitest run"

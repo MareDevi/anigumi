@@ -1,0 +1,40 @@
+name: Sync
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report planned changes without writing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anigumi-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Sync lists
+        run: mise exec -- pnpm sync
+        env:
+          BANGUMI_TOKEN: ${{ secrets.BANGUMI_TOKEN }}
+          ANILIST_TOKEN: ${{ secrets.ANILIST_TOKEN }}
+          SYNC_DIRECTION: ${{ vars.SYNC_DIRECTION || 'both' }}
+          SYNC_STRATEGY: ${{ vars.SYNC_STRATEGY || 'newest' }}
+          SYNC_SCORE: ${{ vars.SYNC_SCORE || 'true' }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
