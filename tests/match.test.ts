@@ -76,4 +76,73 @@ describe('pickTitleMatch', () => {
       ]),
     ).toBeNull()
   })
+
+  it('prevents cross-matching manga and novel entries with identical titles', () => {
+    expect(
+      pickTitleMatch(
+        { titles: ['佐々木とピーちゃん'], year: 2021, bookKind: 'novel' },
+        [
+          candidate({
+            id: 10,
+            titles: ['佐々木とピーちゃん'],
+            year: 2021,
+            bookKind: 'manga',
+            series: true,
+          }),
+          candidate({
+            id: 20,
+            titles: ['佐々木とピーちゃん'],
+            year: 2021,
+            bookKind: 'novel',
+            series: true,
+          }),
+        ],
+        { yearTolerance: 3, preferSeries: true },
+      )?.id,
+    ).toBe(20)
+  })
+
+  it('allows small serialization vs tankobon year gaps for books', () => {
+    expect(
+      pickTitleMatch(
+        { titles: ['タコピーの原罪'], year: 2022, episodes: 16, volumes: 2, bookKind: 'manga' },
+        [
+          candidate({
+            id: 142568,
+            titles: ['タコピーの原罪'],
+            year: 2021,
+            episodes: 16,
+            volumes: 2,
+            bookKind: 'manga',
+          }),
+        ],
+        { yearTolerance: 3 },
+      )?.id,
+    ).toBe(142568)
+  })
+
+  it('prefers series entries over standalone volumes when preferSeries is enabled', () => {
+    expect(
+      pickTitleMatch(
+        { titles: ['Test Manga'], year: 2020, bookKind: 'manga' },
+        [
+          candidate({
+            id: 1,
+            titles: ['Test Manga'],
+            year: 2020,
+            bookKind: 'manga',
+            series: false,
+          }),
+          candidate({
+            id: 2,
+            titles: ['Test Manga'],
+            year: 2020,
+            bookKind: 'manga',
+            series: true,
+          }),
+        ],
+        { yearTolerance: 3, preferSeries: true },
+      )?.id,
+    ).toBe(2)
+  })
 })

@@ -1,11 +1,12 @@
 import { DEFAULT_MAPPING_URL } from './clients/mapping'
-import type { Direction, Strategy } from './types'
+import { type Direction, MEDIA_TYPES, type MediaType, type Strategy } from './types'
 
 export type Env = Record<string, string | undefined>
 
 export interface SyncConfig {
   bangumiToken: string
   anilistToken: string
+  mediaTypes: MediaType[]
   direction: Direction
   strategy: Strategy
   syncScore: boolean
@@ -62,6 +63,28 @@ function parseStrategy(value: string | undefined): Strategy {
   )
 }
 
+function parseMediaTypes(value: string | undefined): MediaType[] {
+  const raw = value?.trim().toLowerCase()
+  if (!raw || raw === 'all') return [...MEDIA_TYPES]
+
+  const selected = new Set<MediaType>()
+  for (const part of raw.split(',')) {
+    const token = part.trim()
+    if (token.length === 0) continue
+    if (token === 'anime') selected.add('anime')
+    else if (token === 'book' || token === 'manga' || token === 'novel') selected.add('book')
+    else {
+      throw new ConfigurationError(
+        `SYNC_MEDIA must be "all" or a comma-separated list of "anime", "book" ("manga"/"novel"), got "${value}"`,
+      )
+    }
+  }
+  if (selected.size === 0) {
+    throw new ConfigurationError(`SYNC_MEDIA must select at least one media type, got "${value}"`)
+  }
+  return MEDIA_TYPES.filter((type) => selected.has(type))
+}
+
 export function loadConfig(env: Env): SyncConfig {
   // Read early so a missing token fails before any network request.
   const bangumiToken = required(env.BANGUMI_TOKEN, 'BANGUMI_TOKEN')
@@ -70,6 +93,7 @@ export function loadConfig(env: Env): SyncConfig {
   return {
     bangumiToken,
     anilistToken,
+    mediaTypes: parseMediaTypes(env.SYNC_MEDIA),
     direction: parseDirection(env.SYNC_DIRECTION),
     strategy: parseStrategy(env.SYNC_STRATEGY),
     syncScore: parseBoolean(env.SYNC_SCORE, true, 'SYNC_SCORE'),

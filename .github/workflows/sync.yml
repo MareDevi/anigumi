@@ -34,6 +34,7 @@ jobs:
         env:
           BANGUMI_TOKEN: ${{ secrets.BANGUMI_TOKEN }}
           ANILIST_TOKEN: ${{ secrets.ANILIST_TOKEN }}
+          SYNC_MEDIA: ${{ vars.SYNC_MEDIA || 'all' }}
           SYNC_DIRECTION: ${{ vars.SYNC_DIRECTION || 'both' }}
           SYNC_STRATEGY: ${{ vars.SYNC_STRATEGY || 'newest' }}
           SYNC_SCORE: ${{ vars.SYNC_SCORE || 'true' }}

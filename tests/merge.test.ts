@@ -249,3 +249,48 @@ describe('planPair direction and creation', () => {
     ])
   })
 })
+
+describe('planPair book volumes and chapters', () => {
+  it('syncs chapters and volumes independently in both directions', () => {
+    const actions = planPair(
+      pair(
+        bangumi({ progress: 0, volumeProgress: 11, totalEpisodes: 199, totalVolumes: 14 }),
+        anilist({ progress: 150, volumeProgress: 0, totalEpisodes: 199, totalVolumes: 14 }),
+      ),
+      options(),
+    )
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ target: 'bangumi', patch: { progress: 150 } }),
+        expect.objectContaining({ target: 'anilist', patch: { volumeProgress: 11 } }),
+      ]),
+    )
+    expect(actions).toHaveLength(2)
+  })
+
+  it('clamps volume progress to the target known volume count', () => {
+    const actions = planPair(
+      pair(
+        bangumi({ progress: 100, volumeProgress: 15, totalEpisodes: 0, totalVolumes: 15 }),
+        anilist({ progress: 100, volumeProgress: 22, totalEpisodes: 130, totalVolumes: 15 }),
+      ),
+      options(),
+    )
+    expect(actions).toEqual([])
+  })
+
+  it('copies volumeProgress when creating a missing book entry', () => {
+    const actions = planPair(
+      pair(undefined, anilist({ status: 'doing', progress: 3, volumeProgress: 8, score: 9 })),
+      options(),
+    )
+    expect(actions).toEqual([
+      {
+        kind: 'create',
+        target: 'bangumi',
+        ids: { bangumiId: 1, anilistId: 2, title: 'Test Anime' },
+        patch: { status: 'doing', progress: 3, volumeProgress: 8, score: 9 },
+      },
+    ])
+  })
+})

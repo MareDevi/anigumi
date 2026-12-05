@@ -30,8 +30,10 @@ export interface Patch {
   status?: Status
   /** Canonical 0-10 score; each client converts it to its own scale. */
   score?: number
-  /** Absolute watched-episode count after this sync. */
+  /** Absolute watched-episode (anime) or read-chapter (book) count after this sync. */
   progress?: number
+  /** Absolute read-volume count (book only) after this sync. */
+  volumeProgress?: number
 }
 
 export interface Action {
@@ -92,6 +94,7 @@ function createAction(
 
   const patch: Patch = { status: source.status }
   if (source.progress > 0) patch.progress = source.progress
+  if ((source.volumeProgress ?? 0) > 0) patch.volumeProgress = source.volumeProgress
   if (options.syncScore && source.score > 0) {
     if (target === 'anilist' || toBangumiRate(source.score) > 0) {
       patch.score = source.score
@@ -99,6 +102,35 @@ function createAction(
   }
 
   return [{ kind: 'create', target, ids: idsOf(pair), patch }]
+}
+
+function planMonotonicCount(
+  bangumiValue: number,
+  bangumiTotal: number,
+  anilistValue: number,
+  anilistTotal: number,
+  direction: Direction,
+): { target: Service; value: number } | undefined {
+  const target: Service | undefined =
+    direction === 'anilist-to-bangumi'
+      ? 'bangumi'
+      : direction === 'bangumi-to-anilist'
+        ? 'anilist'
+        : bangumiValue > anilistValue
+          ? 'anilist'
+          : anilistValue > bangumiValue
+            ? 'bangumi'
+            : undefined
+
+  if (!target) return undefined
+
+  const sourceValue = target === 'anilist' ? bangumiValue : anilistValue
+  const targetValue = target === 'anilist' ? anilistValue : bangumiValue
+  const targetTotal = target === 'anilist' ? anilistTotal : bangumiTotal
+
+  if (sourceValue <= targetValue) return undefined
+  const clamped = clampProgress(sourceValue, targetTotal)
+  return clamped > targetValue ? { target, value: clamped } : undefined
 }
 
 function planBoth(
@@ -144,34 +176,29 @@ function planBoth(
     }
   }
 
-  // Progress is monotonic: the side that watched more is the source, regardless of timestamps.
-  // Bangumi's collection timestamp is documented as unreliable for episode changes, so this
+  // Progress is monotonic: the side that read/watched more is the source, regardless of timestamps.
+  // Bangumi's collection timestamp is documented as unreliable for progress changes, so this
   // avoids losing progress instead of trusting a stale clock.
-  const progressTarget: Service | undefined =
-    options.direction === 'anilist-to-bangumi'
-      ? 'bangumi'
-      : options.direction === 'bangumi-to-anilist'
-        ? 'anilist'
-        : bangumi.progress > anilist.progress
-          ? 'anilist'
-          : anilist.progress > bangumi.progress
-            ? 'bangumi'
-            : undefined
+  const progressUpdate = planMonotonicCount(
+    bangumi.progress,
+    bangumi.totalEpisodes,
+    anilist.progress,
+    anilist.totalEpisodes,
+    options.direction,
+  )
+  if (progressUpdate) {
+    patches[progressUpdate.target].progress = progressUpdate.value
+  }
 
-  if (progressTarget) {
-    const sourceProgress = progressTarget === 'anilist' ? bangumi.progress : anilist.progress
-    const targetEntryForProgress = progressTarget === 'anilist' ? anilist : bangumi
-    const advances =
-      progressTarget === 'anilist'
-        ? bangumi.progress > anilist.progress
-        : anilist.progress > bangumi.progress
-
-    if (advances) {
-      const progress = clampProgress(sourceProgress, targetEntryForProgress.totalEpisodes)
-      if (progress > targetEntryForProgress.progress) {
-        patches[progressTarget].progress = progress
-      }
-    }
+  const volumeUpdate = planMonotonicCount(
+    bangumi.volumeProgress ?? 0,
+    bangumi.totalVolumes ?? 0,
+    anilist.volumeProgress ?? 0,
+    anilist.totalVolumes ?? 0,
+    options.direction,
+  )
+  if (volumeUpdate) {
+    patches[volumeUpdate.target].volumeProgress = volumeUpdate.value
   }
 
   const actions: Action[] = []

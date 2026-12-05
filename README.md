@@ -1,6 +1,6 @@
 # anigumi
 
-双向同步 [Bangumi](https://bgm.tv) 与 [AniList](https://anilist.co) 的动画观看列表。
+双向同步 [Bangumi](https://bgm.tv) 与 [AniList](https://anilist.co) 的动画及漫画/轻小说进度列表。
 
 基于同一份无状态 TypeScript 核心，支持以下运行方式：
 
@@ -23,7 +23,10 @@
 细节说明：
 
 - Bangumi 官方注明收藏的 `updated_at` 在修改评分或章节状态时并不可靠，因此**进度**不依赖时间戳，始终取两边较大值。
-- Bangumi 进度通过正片章节收藏（`episode_type=0`）写入：把前 N 集标记为看过，并以 Bangumi 实际正片章节数为上限，避免因特别篇计入集数或 0 正片剧场版导致反复无效写入。
+- Bangumi 进度写入：
+  - **动画**：通过正片章节收藏（`episode_type=0`）将前 N 集标记为看过，并以 Bangumi 实际正片章节数为上限，避免因特别篇计入集数或 0 正片剧场版导致反复无效写入。
+  - **漫画 / 轻小说**：直接通过书籍收藏接口写入话进度（`ep_status` ↔ AniList `progress`）与卷进度（`vol_status` ↔ AniList `progressVolumes`），两个维度独立按较大值单调递增。
+  - 仅同步 Bangumi `platform` 为 `漫画` / `小说` 的书籍（对应 AniList `MANGA` / `ONE_SHOT` / `NOVEL`），自动跳过画集等非对应条目，并严格区分漫画与轻小说避免同名改编作品串台。
 - AniList 的 `REPEATING` 折叠为内部状态 `doing`，与 Bangumi 的“在看”一致时不会互相覆盖。
 - 评分 `0` 表示未评分，不会用未评分（或四舍五入后为 `0` 的极低分）清空另一边评分。
 - AniList 小数评分（`POINT_10_DECIMAL` / `POINT_100`）按 Bangumi 整数精度比较，例如 `7.1` 不会被 Bangumi 的 `7` 覆盖；若 AniList 使用 `POINT_5` / `POINT_3`，也会按对应档位比较避免往复写入。
@@ -98,17 +101,18 @@ BANGUMI_TOKEN='...' ANILIST_TOKEN='...' pnpm sync
 
 ## 环境变量
 
-| 变量             | 默认值                               | 说明                                                 |
-| ---------------- | ------------------------------------ | ---------------------------------------------------- |
-| `BANGUMI_TOKEN`  | 必填                                 | Bangumi Access Token                                 |
-| `ANILIST_TOKEN`  | 必填                                 | AniList Access Token                                 |
-| `SYNC_DIRECTION` | `both`                               | `both` / `bangumi-to-anilist` / `anilist-to-bangumi` |
-| `SYNC_STRATEGY`  | `newest`                             | 状态与评分冲突策略：`newest` / `bangumi` / `anilist` |
-| `SYNC_SCORE`     | `true`                               | 是否同步评分                                         |
-| `DRY_RUN`        | `false`                              | 仅计算并输出计划，不执行写入                         |
-| `MAPPING_URL`    | jsDelivr `bangumi-data@0.3`          | 映射数据地址（仅 Node CLI）                          |
-| `USER_AGENT`     | `anigumi/0.1 (Bangumi-AniList sync)` | Bangumi API 要求的 User-Agent                        |
-| `TRIGGER_TOKEN`  | 未设置                               | 仅 Worker：配置后才启用 `POST /sync`                 |
+| 变量             | 默认值                               | 说明                                                          |
+| ---------------- | ------------------------------------ | ------------------------------------------------------------- |
+| `BANGUMI_TOKEN`  | 必填                                 | Bangumi Access Token                                          |
+| `ANILIST_TOKEN`  | 必填                                 | AniList Access Token                                          |
+| `SYNC_MEDIA`     | `all`                                | 同步范围：`all` 或逗号分隔 `anime`、`book`（`manga`/`novel`） |
+| `SYNC_DIRECTION` | `both`                               | `both` / `bangumi-to-anilist` / `anilist-to-bangumi`          |
+| `SYNC_STRATEGY`  | `newest`                             | 状态与评分冲突策略：`newest` / `bangumi` / `anilist`          |
+| `SYNC_SCORE`     | `true`                               | 是否同步评分                                                  |
+| `DRY_RUN`        | `false`                              | 仅计算并输出计划，不执行写入                                  |
+| `MAPPING_URL`    | jsDelivr `bangumi-data@0.3`          | 映射数据地址（仅 Node CLI）                                   |
+| `USER_AGENT`     | `anigumi/0.1 (Bangumi-AniList sync)` | Bangumi API 要求的 User-Agent                                 |
+| `TRIGGER_TOKEN`  | 未设置                               | 仅 Worker：配置后才启用 `POST /sync`                          |
 
 ## 开发
 
